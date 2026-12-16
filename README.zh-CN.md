@@ -54,7 +54,7 @@ V1 用户请参考 [V1 说明](https://github.com/aihaipeng/opencode-skills-tui/
   | --- | --- |
   | Skills 标题与展开／折叠箭头 | dark 白色，light 黑色 |
   | 未加载、模型可见的技能名称与圆点 | dark 白色，light 黑色 |
-  | 已加载技能的名称与圆点，包括隐藏技能 | 主题选中高亮色 |
+  | 已加载技能的名称与圆点，包括隐藏技能 | 输入框 agent 强调色（与输入框中的 `Build` 等 agent 名称同色） |
   | 未加载的隐藏技能、标题计数与 token 估值 | 主题灰色（muted） |
 
   切换模式或主题时颜色同步更新。未加载且模型可见的技能不使用主题正文色，避免在 `tokyonight light` 等主题中与已加载高亮过于接近。

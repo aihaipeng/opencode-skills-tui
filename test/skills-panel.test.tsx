@@ -23,6 +23,8 @@ const previewStatsLabel = (chars: number, skill: Parameters<typeof estimateSkill
 const tokenLabel = (tokens: number | undefined) => tokens === undefined ? "-" : `~${formatTokenCount(tokens)} tok`
 
 const white = RGBA.fromHex("#ffffff")
+const setAgentAccent = (context: Plugin.Context, color: RGBA) =>
+  Object.assign(context.theme.categorical[0], { 400: color })
 
 /** Plugin context stand-in; tests override only what they assert on. */
 const makeContext = (overrides: {
@@ -85,7 +87,7 @@ const makeContext = (overrides: {
     },
     theme: {
       hue: { accent: { 200: white }, interactive: { 200: white } },
-      categorical: [{ 200: white }],
+      categorical: [{ 200: white, 400: white }],
       background: { base: white, action: { primary: { focused: white } } },
       text: { base: white, muted: white, feedback: { success: { base: white }, error: { base: RGBA.fromHex("#ff5555") } } },
       markdown: {
@@ -1162,7 +1164,7 @@ test.each(["manual", "auto"])("successful %s compaction removes loaded-only hidd
     on: (name, callback) => { events.set(name, callback); return () => events.delete(name) },
   })
   const purple = RGBA.fromHex("#bc8cff")
-  Object.assign(context.theme.background.action.primary, { focused: purple })
+  setAgentAccent(context, purple)
   context.theme.text.muted = RGBA.fromHex("#8b949e")
   await withPanel(context, async (view) => {
     const foreground = (name: string) => view.captureSpans().lines.flatMap((line) => line.spans)
@@ -1805,7 +1807,7 @@ test("unloaded visible skills stay black or white when theme text matches the lo
   })
   Object.defineProperty(context, "themeMode", { get: mode })
   Object.assign(context.theme.text, { base: highlight, muted })
-  Object.assign(context.theme.background.action.primary, { focused: highlight })
+  setAgentAccent(context, highlight)
   await withPanel(context, async (view) => {
     await view.waitForFrame((frame) => frame.includes("Gamma"))
     for (const nextMode of ["light", "dark", "light"] as const) {
@@ -1827,11 +1829,11 @@ test("unloaded visible skills stay black or white when theme text matches the lo
   }, { width: 70 })
 })
 
-test("loaded rows match the theme picker selection, not accent or agent colors; header counts stay muted", async () => {
-  const orange = RGBA.fromHex("#fab283") // opencode dark primary highlight
-  const blue = RGBA.fromHex("#3b7dd8") // opencode light primary highlight
-  const [color, setColor] = createSignal(orange)
-  const [agentColor, setAgentColor] = createSignal(RGBA.fromHex("#5c9cf5"))
+test("loaded rows match the composer agent accent, not accent or other agent colors; header counts stay muted", async () => {
+  const dark = RGBA.fromHex("#bc8cff") // github dark composer agent accent (Build)
+  const light = RGBA.fromHex("#8250df") // github light composer agent accent (Build)
+  const [selection, setSelection] = createSignal(dark)
+  const [agentColor, setAgentColor] = createSignal(RGBA.fromHex("#7699fe"))
   const context = makeContext({
     skills: () => [
       { id: "alpha", name: "alpha", description: "Alpha" },
@@ -1839,21 +1841,18 @@ test("loaded rows match the theme picker selection, not accent or agent colors; 
     ],
     messages: () => [{ type: "skill", skill: "beta", name: "beta" }],
   })
-  Object.defineProperty(context, "themeMode", { get: () => color() === orange ? "dark" : "light" })
+  Object.defineProperty(context, "themeMode", { get: () => selection().equals(dark) ? "dark" : "light" })
   const theme = context.theme
   Object.defineProperty(context, "theme", { get: () => ({
     ...theme,
     hue: { ...theme.hue, accent: { 200: RGBA.fromHex("#9d7cd8") } },
-    categorical: [{ 200: agentColor() }, { 200: RGBA.fromHex("#d68c27") }],
-    // Dialog-specific selection overrides must win over base hues/tokens.
-    surface: () => ({
-      ...theme,
-      background: { ...theme.background, action: { primary: { focused: color() } } },
-    }),
+    categorical: [
+      { 200: RGBA.fromHex("#9087a1"), 400: selection() },
+      { 200: agentColor(), 400: agentColor() },
+    ],
     text: {
       ...theme.text,
-      base: RGBA.fromHex(color() === orange ? "#c9d1d9" : "#24292f"),
-      muted: RGBA.fromHex(color() === orange ? "#8aa68f" : "#aa8833"),
+      muted: RGBA.fromHex(selection().equals(dark) ? "#8aa68f" : "#aa8833"),
     },
   }) })
   await withPanel(context, async (view) => {
@@ -1865,23 +1864,23 @@ test("loaded rows match the theme picker selection, not accent or agent colors; 
     expect(view.captureCharFrame()).toContain("Skills (1 loaded · 2 visible)")
     expect(foreground("(").equals(context.theme.text.muted)).toBe(true)
     expect(foreground("1 loaded · 2 visible").equals(context.theme.text.muted)).toBe(true)
-    expect(foreground("beta").equals(orange)).toBe(true)
+    expect(foreground("beta").equals(dark)).toBe(true)
     const bulletColor = () => view.captureSpans().lines[1].spans.find((span) => span.text.includes("•"))!.fg
-    expect(bulletColor().equals(orange)).toBe(true)
+    expect(bulletColor().equals(dark)).toBe(true)
     expect(foreground("alpha").equals(white)).toBe(true)
-    setColor(blue)
+    setSelection(light)
     await view.flush()
     expect(foreground("Skills").equals(RGBA.fromHex("#000000"))).toBe(true)
     expect(foreground("▼").equals(RGBA.fromHex("#000000"))).toBe(true)
     expect(foreground("(").equals(context.theme.text.muted)).toBe(true)
     expect(foreground("1 loaded · 2 visible").equals(context.theme.text.muted)).toBe(true)
-    expect(foreground("beta").equals(blue)).toBe(true)
-    expect(bulletColor().equals(blue)).toBe(true)
+    expect(foreground("beta").equals(light)).toBe(true)
+    expect(bulletColor().equals(light)).toBe(true)
     expect(foreground("alpha").equals(RGBA.fromHex("#000000"))).toBe(true)
     setAgentColor(RGBA.fromHex("#70b48f"))
     await view.flush()
-    expect(foreground("beta").equals(blue)).toBe(true)
-    expect(bulletColor().equals(blue)).toBe(true)
+    expect(foreground("beta").equals(light)).toBe(true)
+    expect(bulletColor().equals(light)).toBe(true)
     await view.mockMouse.click(4, 0)
     await view.waitForFrame((frame) => frame.includes("▶ Skills (1 loaded · 2 visible)"))
     expect(foreground("Skills").equals(RGBA.fromHex("#000000"))).toBe(true)
@@ -1889,7 +1888,7 @@ test("loaded rows match the theme picker selection, not accent or agent colors; 
     const header = view.captureSpans().lines[0].spans
     expect(foreground("(").equals(context.theme.text.muted)).toBe(true)
     expect(header.some((span) => span.text.includes("(1 loaded · 2 visible)") && span.fg.equals(context.theme.text.muted))).toBe(true)
-    setColor(orange)
+    setSelection(dark)
     await view.flush()
     expect(foreground("Skills").equals(white)).toBe(true)
     expect(foreground("▶").equals(white)).toBe(true)
@@ -1909,7 +1908,7 @@ test("same-name skills share one label; only the loaded ID is colored and the pr
     messages: () => [{ type: "skill", skill: "two", name: "Review" }],
     onDialogShow: (render) => { dialogRender = render },
   })
-  Object.assign(context.theme.background.action.primary, { focused: purple })
+  setAgentAccent(context, purple)
   await withPanel(context, async (view) => {
     await view.waitForFrame((frame) => (frame.match(/Review/g) ?? []).length === 2)
     const rows = view.captureSpans().lines.flatMap((line) => line.spans).filter((span) => span.text.includes("Review"))
@@ -1961,7 +1960,7 @@ test("successful hidden loads retain one highlighted row per loaded ID, even aft
     messages,
     messageList: async () => ({ data: [...history, ...messages()].reverse(), cursor: {} }),
   })
-  Object.assign(context.theme.background.action.primary, { focused: purple })
+  setAgentAccent(context, purple)
   context.theme.text.muted = RGBA.fromHex("#8b949e")
   await withPanel(context, async (view) => {
     await view.waitForFrame((frame) => frame.includes("• visible") && frame.includes("• loaded"))
@@ -2028,7 +2027,7 @@ test.each(["tool", "attachment", "direct"])("hidden skills appear only after a s
     skills: () => [skill], messages,
     onDialogShow: (render) => { dialogRender = render },
   })
-  Object.assign(context.theme.background.action.primary, { focused: purple })
+  setAgentAccent(context, purple)
   context.theme.text.muted = RGBA.fromHex("#8b949e")
   await withPanel(context, async (view) => {
     await view.waitForFrame((frame) => frame.includes("Skills (0 loaded · 0 visible)"))
@@ -2469,13 +2468,15 @@ test("Header counts hides only header counts, preserving highlights and optional
     messages: () => [{ type: "skill", skill: "one" }],
     prefs: { token: "load-delta" },
   })
+  const loadedColor = RGBA.fromHex("#bc8cff")
+  setAgentAccent(context, loadedColor)
   await withSider(context, async (view, host) => {
     await view.waitForFrame((frame) => frame.includes("1 loaded") && frame.includes(estimate))
     await host.change("state")
     expect(view.captureCharFrame()).not.toContain("loaded")
     expect(view.captureCharFrame()).toContain(estimate)
     const row = view.captureSpans().lines.find((line) => line.spans.some((span) => span.text.includes("One")))!
-    expect(row.spans.some((span) => span.text.includes("One") && span.fg.equals(context.theme.background.action.primary.focused))).toBe(true)
+    expect(row.spans.some((span) => span.text.includes("One") && span.fg.equals(loadedColor))).toBe(true)
     await view.mockMouse.click(4, 0)
     await view.waitForFrame((frame) => frame.includes("▶ Skills"))
     expect(view.captureCharFrame()).toContain(estimate)
@@ -2496,6 +2497,8 @@ test("Show sidebar only hides the panel; Display scope retains loaded IDs and cu
     messages,
   })
   context.theme.text.muted = RGBA.fromHex("#8b949e")
+  const loadedColor = RGBA.fromHex("#bc8cff")
+  setAgentAccent(context, loadedColor)
   await withSider(context, async (view, host) => {
     await view.waitForFrame((frame) => frame.includes("Skills (1 loaded · 1 visible)"))
     expect(view.captureCharFrame()).not.toContain("not-loaded")
@@ -2511,7 +2514,7 @@ test("Show sidebar only hides the panel; Display scope retains loaded IDs and cu
     setMessages([...messages(), { type: "skill", skill: "removed-definition" }])
     await host.change("switch", "left")
     await view.waitForFrame((frame) => frame.includes("Skills (2 loaded)") && frame.includes("• removed-definition"))
-    const highlightedRows = () => view.captureSpans().lines.filter((line) => line.spans.some((span) => span.text.includes("•") && span.fg.equals(context.theme.surface("dialog").background.action.primary.focused)))
+    const highlightedRows = () => view.captureSpans().lines.filter((line) => line.spans.some((span) => span.text.includes("•") && span.fg.equals(context.theme.categorical[0][400])))
     expect(highlightedRows().length).toBe(2)
     setMessages([...messages(), { id: "compact", type: "compaction", status: "running" }])
     await view.flush()
@@ -2555,7 +2558,8 @@ test("loaded hidden skills are pinned; unloaded hidden rows and token values sta
       { ...options.initial, get scope() { return scope() }, get token() { return token() } }, async () => {},
     ] },
   })
-  Object.assign(context.theme.background.action.primary, { focused: RGBA.fromHex("#fab283") })
+  const loadedColor = RGBA.fromHex("#fab283")
+  setAgentAccent(context, loadedColor)
   Object.defineProperty(context.theme.text, "muted", { get: muted })
   await withPanel(context, async (view) => {
     const node = (id: string) => view.renderer.root.findDescendantById(`skills-panel.${id}`)
@@ -2564,14 +2568,14 @@ test("loaded hidden skills are pinned; unloaded hidden rows and token values sta
     const spans = (id: string) => view.captureSpans().lines[node(id)!.y].spans.filter((span) => span.text.trim())
     const expectManualHighlight = () => {
       const row = spans("manual")
-      expect(row.filter((span) => !span.text.includes("tok")).every((span) => span.fg.equals(context.theme.surface("dialog").background.action.primary.focused))).toBe(true)
+      expect(row.filter((span) => !span.text.includes("tok")).every((span) => span.fg.equals(context.theme.categorical[0][400]))).toBe(true)
       expect(row.filter((span) => span.text.includes("tok")).every((span) => span.fg.equals(muted()))).toBe(true)
     }
     await view.waitForFrame((frame) => frame.includes("Skills (2 loaded · 6 registered)"))
     expect(order()).toEqual(["loaded", "manual", "visible", "shared", "denied", "missing"])
     for (const id of ["denied", "missing"]) expect(spans(id).every((span) => span.fg.equals(muted()))).toBe(true)
     expectManualHighlight()
-    expect(spans("loaded").some((span) => span.text.includes("Zulu") && span.fg.equals(context.theme.surface("dialog").background.action.primary.focused))).toBe(true)
+    expect(spans("loaded").some((span) => span.text.includes("Zulu") && span.fg.equals(context.theme.categorical[0][400]))).toBe(true)
     expect(spans("shared").some((span) => span.text.includes("Shared") && span.fg.equals(white))).toBe(true)
     setMuted(RGBA.fromHex("#6f767e"))
     await view.flush()

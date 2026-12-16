@@ -26,8 +26,8 @@ export interface SkillsPanelProps {
 }
 
 export function SkillsPanel(props: SkillsPanelProps) {
-  // Match the Themes picker selection, including dialog-specific overrides.
-  const loadedColor = () => props.theme().surface("dialog").background.action.primary.focused
+  // Match the composer's first agent accent (Build) in the active theme.
+  const loadedColor = () => props.theme().categorical[0][400]
   const normalColor = () => props.themeMode() === "light" ? "#000000" : "#ffffff"
   const displayedSkills = createMemo(() => {
     const loaded = props.loadedIDs()

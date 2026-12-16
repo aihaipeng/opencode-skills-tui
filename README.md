@@ -54,7 +54,7 @@ Run `/skills-sidebar` to open the settings panel.
   | --- | --- |
   | Skills title and expand/collapse arrow | White in dark mode; black in light mode |
   | Unloaded, model-visible skill names and bullets | White in dark mode; black in light mode |
-  | Loaded skill names and bullets, including hidden skills | Theme selection highlight |
+  | Loaded skill names and bullets, including hidden skills | Composer agent accent (matches the agent name such as `Build` in the input box) |
   | Unloaded hidden skills, header counts, and token estimates | Theme muted color |
 
   Colors update when the active mode or theme changes. Unloaded model-visible skills do not use the theme's body text color, which can resemble the loaded highlight in themes such as `tokyonight light`.
